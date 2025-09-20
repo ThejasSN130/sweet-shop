@@ -29,7 +29,13 @@ connectDB();
 const app = express();
 
 // Middleware
-app.use(cors());
+// Allow requests from your frontend
+app.use(
+  cors({
+    origin: "http://localhost:5173", // your Vite dev server
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // Routes

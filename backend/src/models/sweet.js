@@ -8,7 +8,7 @@ const sweetSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, default: 0 },
     image: { type: String }, // URL from Cloudinary
   },
-  { timestamps: true }
+  { timestamps: true, collection: "Sweets" } // <-- match your DB collection name exactly
 );
 
 module.exports = mongoose.model("Sweet", sweetSchema);

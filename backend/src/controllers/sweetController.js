@@ -1,32 +1,18 @@
 const Sweet = require("../models/sweet");
-
-// Sample data for testing
-let sampleSweets = [
-  {
-    _id: "1",
-    name: "Chocolate Cake",
-    category: "Cake",
-    price: 15.99,
-    quantity: 10,
-    image: "https://via.placeholder.com/300x200?text=Chocolate+Cake",
-  },
-  {
-    _id: "2",
-    name: "Vanilla Cupcake",
-    category: "Cupcake",
-    price: 3.99,
-    quantity: 25,
-    image: "https://via.placeholder.com/300x200?text=Vanilla+Cupcake",
-  },
-  {
-    _id: "3",
-    name: "Strawberry Cheesecake",
-    category: "Cheesecake",
-    price: 12.99,
-    quantity: 8,
-    image: "https://via.placeholder.com/300x200?text=Strawberry+Cheesecake",
-  },
-];
+const mongoose = require("mongoose");
+// MongoDB connection
+const connectDB = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_DB_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+    });
+    console.log("MongoDB connected ✅");
+  } catch (err) {
+    console.error("DB connection failed ❌", err.message);
+    process.exit(1);
+  }
+};
 
 // Add a new sweet
 const addSweet = async (req, res) => {
@@ -35,17 +21,14 @@ const addSweet = async (req, res) => {
     const image =
       req.file?.path || "https://via.placeholder.com/300x200?text=No+Image";
 
-    const newSweet = {
-      _id: Date.now().toString(),
+    const sweet = await Sweet.create({
       name,
       category,
-      price: parseFloat(price),
-      quantity: parseInt(quantity),
+      price,
+      quantity,
       image,
-    };
-
-    sampleSweets.push(newSweet);
-    res.status(201).json(newSweet);
+    });
+    res.status(201).json(sweet);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -54,7 +37,8 @@ const addSweet = async (req, res) => {
 // Get all sweets
 const getSweets = async (req, res) => {
   try {
-    res.json(sampleSweets);
+    const sweets = await Sweet.find();
+    res.json(sweets);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -64,30 +48,16 @@ const getSweets = async (req, res) => {
 const getSweetsSearch = async (req, res) => {
   try {
     const { name, category, minPrice, maxPrice } = req.query;
-    let filteredSweets = [...sampleSweets];
+    const filter = {};
 
-    if (name) {
-      filteredSweets = filteredSweets.filter((sweet) =>
-        sweet.name.toLowerCase().includes(name.toLowerCase())
-      );
-    }
-    if (category) {
-      filteredSweets = filteredSweets.filter(
-        (sweet) => sweet.category.toLowerCase() === category.toLowerCase()
-      );
-    }
-    if (minPrice) {
-      filteredSweets = filteredSweets.filter(
-        (sweet) => sweet.price >= Number(minPrice)
-      );
-    }
-    if (maxPrice) {
-      filteredSweets = filteredSweets.filter(
-        (sweet) => sweet.price <= Number(maxPrice)
-      );
-    }
+    if (name) filter.name = { $regex: name, $options: "i" };
+    if (category) filter.category = category;
+    if (minPrice || maxPrice) filter.price = {};
+    if (minPrice) filter.price.$gte = Number(minPrice);
+    if (maxPrice) filter.price.$lte = Number(maxPrice);
 
-    res.json(filteredSweets);
+    const sweets = await Sweet.find(filter);
+    res.json(sweets);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -96,27 +66,19 @@ const getSweetsSearch = async (req, res) => {
 // Update a sweet
 const updateSweet = async (req, res) => {
   try {
-    const sweetIndex = sampleSweets.findIndex(
-      (sweet) => sweet._id === req.params.id
-    );
-    if (sweetIndex === -1)
-      return res.status(404).json({ message: "Sweet not found" });
+    const sweet = await Sweet.findById(req.params.id);
+    if (!sweet) return res.status(404).json({ message: "Sweet not found" });
 
     const { name, category, price, quantity } = req.body;
-    const image = req.file?.path || sampleSweets[sweetIndex].image;
+    if (req.file?.path) sweet.image = req.file.path;
 
-    sampleSweets[sweetIndex] = {
-      ...sampleSweets[sweetIndex],
-      name: name || sampleSweets[sweetIndex].name,
-      category: category || sampleSweets[sweetIndex].category,
-      price: price ? parseFloat(price) : sampleSweets[sweetIndex].price,
-      quantity: quantity
-        ? parseInt(quantity)
-        : sampleSweets[sweetIndex].quantity,
-      image,
-    };
+    if (name) sweet.name = name;
+    if (category) sweet.category = category;
+    if (price) sweet.price = price;
+    if (quantity) sweet.quantity = quantity;
 
-    res.json(sampleSweets[sweetIndex]);
+    await sweet.save();
+    res.json(sweet);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -125,13 +87,10 @@ const updateSweet = async (req, res) => {
 // Delete a sweet
 const deleteSweet = async (req, res) => {
   try {
-    const sweetIndex = sampleSweets.findIndex(
-      (sweet) => sweet._id === req.params.id
-    );
-    if (sweetIndex === -1)
-      return res.status(404).json({ message: "Sweet not found" });
+    const sweet = await Sweet.findById(req.params.id);
+    if (!sweet) return res.status(404).json({ message: "Sweet not found" });
 
-    sampleSweets.splice(sweetIndex, 1);
+    await sweet.deleteOne();
     res.json({ message: "Sweet deleted successfully" });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -141,17 +100,15 @@ const deleteSweet = async (req, res) => {
 // Purchase sweet
 const purchaseSweet = async (req, res) => {
   try {
-    const sweetIndex = sampleSweets.findIndex(
-      (sweet) => sweet._id === req.params.id
-    );
-    if (sweetIndex === -1)
-      return res.status(404).json({ message: "Sweet not found" });
+    const sweet = await Sweet.findById(req.params.id);
+    if (!sweet) return res.status(404).json({ message: "Sweet not found" });
 
-    if (sampleSweets[sweetIndex].quantity < 1)
+    if (sweet.quantity < 1)
       return res.status(400).json({ message: "Out of stock" });
 
-    sampleSweets[sweetIndex].quantity -= 1;
-    res.json(sampleSweets[sweetIndex]);
+    sweet.quantity -= 1;
+    await sweet.save();
+    res.json(sweet);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -160,18 +117,16 @@ const purchaseSweet = async (req, res) => {
 // Restock sweet (Admin only)
 const restockSweet = async (req, res) => {
   try {
-    const sweetIndex = sampleSweets.findIndex(
-      (sweet) => sweet._id === req.params.id
-    );
-    if (sweetIndex === -1)
-      return res.status(404).json({ message: "Sweet not found" });
+    const sweet = await Sweet.findById(req.params.id);
+    if (!sweet) return res.status(404).json({ message: "Sweet not found" });
 
     const { quantity } = req.body;
     if (!quantity || quantity <= 0)
       return res.status(400).json({ message: "Invalid quantity" });
 
-    sampleSweets[sweetIndex].quantity += Number(quantity);
-    res.json(sampleSweets[sweetIndex]);
+    sweet.quantity += Number(quantity);
+    await sweet.save();
+    res.json(sweet);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
