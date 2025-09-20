@@ -1,4 +1,4 @@
-const Sweet = require("../models/Sweet");
+const Sweet = require("../models/sweet");
 
 // Add a new sweet
 const addSweet = async (req, res) => {
