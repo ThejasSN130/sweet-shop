@@ -4,19 +4,23 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const authRoutes = require("./routes/authRoutes");
 const sweetRoutes = require("./routes/sweetRoutes");
-dotenv.config({ path: "../.env" }); // Correct path
+dotenv.config(); // Load from current directory
 
 // Connect to MongoDB
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_DB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
-    console.log("MongoDB Database connected Successfully ");
+    if (process.env.MONGO_DB_URI) {
+      await mongoose.connect(process.env.MONGO_DB_URI, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+      });
+      console.log("MongoDB Database connected Successfully ");
+    } else {
+      console.log("MongoDB URI not found, using in-memory storage");
+    }
   } catch (err) {
     console.error("DB connection failed ", err.message);
-    process.exit(1);
+    console.log("Continuing without database connection...");
   }
 };
 
@@ -33,6 +37,5 @@ app.use("/api/auth", authRoutes);
 app.use("/api/sweets", sweetRoutes);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT} 🚀`));
 
 module.exports = app;

@@ -313,9 +313,9 @@
     "yocto-queue": "^0.1.0"
   },
   "scripts": {
-    "dev": "nodemon src/app.js",
+    "dev": "nodemon",
     "test": "jest --runInBand",
-    "start": "nodemon server.js"
+    "start": "node src/server.js"
   },
   "keywords": [],
   "author": "",
